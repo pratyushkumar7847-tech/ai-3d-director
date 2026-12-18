@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "godot-live": {
+      "command": "npx",
+      "args": ["-y", "godot-mcp-server"],
+      "_note": "tomyud1/godot-mcp (MIT) — install Godlink MCP plugin inside Godot editor"
+    },
+    "godot-headless": {
+      "command": "npx",
+      "args": ["-y", "@coding-solo/godot-mcp"],
+      "env": { "GODOT_PATH": "godot" },
+      "_note": "Coding-Solo/godot-mcp (MIT) — headless CLI & scene operations"
+    },
+    "godot-playtest": {
+      "command": "open-godot-mcp",
+      "args": ["--read-only", "--no-eval"],
+      "_note": "masteryee-labs/Open-Godot-MCP (MIT) — remove --read-only only when editing"
+    },
+    "blender": {
+      "command": "blender-mcp-server",
+      "args": ["--profile", "compact"],
+      "_note": "djeada/blender-mcp-server (MIT) — live or headless Blender bridge"
+    }
+  }
+}
