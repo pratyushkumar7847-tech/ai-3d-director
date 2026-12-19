@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Zero-dependency stdio MCP server (JSON-RPC 2.0) for AI 3D Director."""
 import json
+import struct
 import shutil
 import subprocess
 import sys
@@ -12,7 +13,7 @@ RUN_SKILL = ROOT / "hub" / "run_skill.py"
 DEFAULT_SCRIPT = ROOT / "godot_skills" / "auto_ground.gd"
 MCP_CONFIG = ROOT / "mcp.json"
 
-SERVER_INFO = {"name": "ai-3d-director", "version": "0.1.0"}
+SERVER_INFO = {"name": "ai-3d-director", "version": "0.2.0"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [
@@ -53,6 +54,58 @@ TOOLS: List[Dict[str, Any]] = [
                 "auto_branch": {"type": "boolean", "default": True},
                 "godot": {"type": "string", "default": "godot"},
             },
+            "additionalProperties": False,
+        },
+    },,
+    {
+        "name": "inspect_glb",
+        "description": "Inspect nodes, meshes, and materials inside a .glb file without launching Godot.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["path"],
+            "properties": {
+                "path": {"type": "string"},
+                "filter": {"type": "string", "default": ""},
+                "limit": {"type": "integer", "default": 50},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "list_scene_nodes",
+        "description": "Parse a Godot .tscn file and list its nodes, types, and parents.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["scene_path"],
+            "properties": {
+                "scene_path": {"type": "string"},
+                "filter": {"type": "string", "default": ""},
+                "limit": {"type": "integer", "default": 60},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "blender_run_python",
+        "description": "Run a Python script in headless Blender (--background).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["script"],
+            "properties": {
+                "script": {"type": "string"},
+                "blend_file": {"type": "string", "default": ""},
+                "args": {"type": "array", "items": {"type": "string"}, "default": []},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "git_status",
+        "description": "Show branch, latest commit, and modified/untracked files for a git repo.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["repo_path"],
+            "properties": {"repo_path": {"type": "string"}},
             "additionalProperties": False,
         },
     },
@@ -107,6 +160,64 @@ def _call_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
             if arguments.get("auto_branch", True):
                 cmd.append("--auto-branch")
         return _run_skill(cmd)
+    if name == "inspect_glb":
+        glb = Path(arguments["path"]).expanduser().resolve()
+        if not glb.exists():
+            return {"ok": False, "error": f"GLB not found: {glb}"}
+        data = glb.read_bytes()
+        if len(data) < 20 or data[:4] != b"glTF":
+            return {"ok": False, "error": "Invalid GLB header"}
+        chunk_len = struct.unpack_from("<I", data, 12)[0]
+        j = json.loads(data[20:20 + chunk_len].decode("utf-8"))
+        flt = str(arguments.get("filter", "")).lower()
+        lim = int(arguments.get("limit", 50))
+        nodes = [n.get("name", "") for n in j.get("nodes", [])]
+        matched = [n for n in nodes if flt in n.lower()] if flt else nodes
+        return {
+            "ok": True,
+            "path": str(glb),
+            "size_mb": round(len(data) / (1024 * 1024), 2),
+            "total_nodes": len(nodes),
+            "total_meshes": len(j.get("meshes", [])),
+            "total_materials": len(j.get("materials", [])),
+            "matched_count": len(matched),
+            "nodes": matched[:lim],
+        }
+    if name == "list_scene_nodes":
+        import re
+        sp = Path(arguments["scene_path"]).expanduser().resolve()
+        if not sp.exists():
+            return {"ok": False, "error": f"Scene not found: {sp}"}
+        flt = str(arguments.get("filter", "")).lower()
+        lim = int(arguments.get("limit", 60))
+        pat = re.compile(r'^\[node name="([^"]+)"(?: type="([^"]+)")?(?: parent="([^"]+)")?')
+        rows = []
+        for line in sp.read_text(encoding="utf-8").splitlines():
+            m = pat.match(line)
+            if m:
+                row = {"name": m.group(1), "type": m.group(2) or "Instance", "parent": m.group(3) or "."}
+                if not flt or flt in row["name"].lower() or flt in row["type"].lower():
+                    rows.append(row)
+        return {"ok": True, "scene_path": str(sp), "count": len(rows), "nodes": rows[:lim]}
+    if name == "blender_run_python":
+        blender = shutil.which("blender")
+        if not blender:
+            return {"ok": False, "error": "blender binary not found"}
+        cmd = [blender, "--background"]
+        if arguments.get("blend_file"):
+            cmd.append(str(Path(arguments["blend_file"]).expanduser().resolve()))
+        cmd += ["--python", str(Path(arguments["script"]).expanduser().resolve())]
+        if arguments.get("args"):
+            cmd += ["--"] + [str(a) for a in arguments["args"]]
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        return {"ok": proc.returncode == 0, "returncode": proc.returncode, "stdout_tail": proc.stdout[-1200:], "stderr_tail": proc.stderr[-800:]}
+    if name == "git_status":
+        repo = Path(arguments["repo_path"]).expanduser().resolve()
+        if not repo.exists():
+            return {"ok": False, "error": f"Repo not found: {repo}"}
+        st = subprocess.run(["git", "status", "--short", "--branch"], cwd=repo, capture_output=True, text=True)
+        lg = subprocess.run(["git", "log", "-n", "1", "--oneline"], cwd=repo, capture_output=True, text=True)
+        return {"ok": st.returncode == 0, "status": st.stdout.strip(), "latest_commit": lg.stdout.strip()}
     raise ValueError(f"Unknown tool: {name}")
 
 
