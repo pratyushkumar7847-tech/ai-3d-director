@@ -56,7 +56,7 @@ TOOLS: List[Dict[str, Any]] = [
             },
             "additionalProperties": False,
         },
-    },,
+    },
     {
         "name": "inspect_glb",
         "description": "Inspect nodes, meshes, and materials inside a .glb file without launching Godot.",
