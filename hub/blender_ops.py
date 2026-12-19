@@ -11,6 +11,12 @@ from mathutils import Vector
 
 def _pick_engine(scene):
     ids = [i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items]
+    if "CYCLES" in ids:
+        scene.render.engine = "CYCLES"
+        scene.cycles.device = "CPU"
+        scene.cycles.samples = 16
+        scene.cycles.use_denoising = False
+        return "CYCLES"
     for pref in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT", "BLENDER_WORKBENCH"):
         if pref in ids:
             scene.render.engine = pref

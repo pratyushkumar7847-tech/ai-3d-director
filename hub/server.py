@@ -15,7 +15,7 @@ RUN_SKILL = ROOT / "hub" / "run_skill.py"
 DEFAULT_SCRIPT = ROOT / "godot_skills" / "auto_ground.gd"
 MCP_CONFIG = ROOT / "mcp.json"
 
-SERVER_INFO = {"name": "ai-3d-director", "version": "0.4.0"}
+SERVER_INFO = {"name": "ai-3d-director", "version": "0.5.0"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [

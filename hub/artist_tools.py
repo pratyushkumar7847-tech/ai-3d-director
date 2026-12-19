@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 
 HUB_DIR = Path(__file__).resolve().parent
 BLENDER_OPS = HUB_DIR / "blender_ops.py"
+DIRECTOR_OPS = HUB_DIR / "director_ops.py"
 ARTIST_ROOT = Path("/tmp/ai_3d_director_storyboard")
 
 ARTIST_TOOLS: List[Dict[str, Any]] = [
@@ -71,6 +72,52 @@ ARTIST_TOOLS: List[Dict[str, Any]] = [
             "additionalProperties": False,
         },
     },
+    {
+        "name": "apply_pose_and_anim",
+        "description": "Attach a .bvh animation or a pre-built motion preset (idle_breathe, nod, turn_look, wave) and save a .blend file.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["source", "out_blend"],
+            "properties": {
+                "source": {"type": "string"},
+                "out_blend": {"type": "string"},
+                "bvh_path": {"type": "string"},
+                "preset": {"type": "string", "default": "idle_breathe"},
+                "frames": {"type": "integer", "default": 60},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "build_village_from_layout",
+        "description": "Build a stylized anime village blockout (ground, road, houses, sakura/green trees, sun) from a JSON layout.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["out_blend"],
+            "properties": {
+                "out_blend": {"type": "string"},
+                "layout": {"type": "object"},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "render_animation_mp4",
+        "description": "Render an active camera timeline from a .blend file into an H.264 MP4 via headless Blender EEVEE + ffmpeg.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["source", "out_mp4"],
+            "properties": {
+                "source": {"type": "string"},
+                "out_mp4": {"type": "string"},
+                "fps": {"type": "integer", "default": 12},
+                "width": {"type": "integer", "default": 480},
+                "height": {"type": "integer", "default": 270},
+                "frames": {"type": "integer", "default": 24},
+            },
+            "additionalProperties": False,
+        },
+    },
 ]
 
 
@@ -82,6 +129,15 @@ def _slug(text: str) -> str:
 def _run_blender_op(cfg: Dict[str, Any]) -> Dict[str, Any]:
     cmd = ["blender", "--background", "--python", str(BLENDER_OPS), "--", json.dumps(cfg)]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+    for line in reversed(res.stdout.splitlines()):
+        if line.startswith("AI3D_RESULT:"):
+            return json.loads(line[len("AI3D_RESULT:"):])
+    return {"ok": False, "returncode": res.returncode, "stderr": res.stderr[-600:], "stdout": res.stdout[-400:]}
+
+
+def _run_director_op(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    cmd = ["blender", "--background", "--python", str(DIRECTOR_OPS), "--", json.dumps(cfg)]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=360)
     for line in reversed(res.stdout.splitlines()):
         if line.startswith("AI3D_RESULT:"):
             return json.loads(line[len("AI3D_RESULT:"):])
@@ -164,4 +220,10 @@ def handle_artist_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any] | None
         return _run_blender_op({"op": "camera_shot", **args})
     if name == "apply_anime_shader_outline":
         return _run_blender_op({"op": "anime_shader", **args})
+    if name == "apply_pose_and_anim":
+        return _run_director_op({"op": "pose_anim", **args})
+    if name == "build_village_from_layout":
+        return _run_director_op({"op": "village_layout", **args})
+    if name == "render_animation_mp4":
+        return _run_director_op({"op": "render_mp4", **args})
     return None
