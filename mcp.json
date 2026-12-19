@@ -2,24 +2,45 @@
   "mcpServers": {
     "godot-live": {
       "command": "npx",
-      "args": ["-y", "godot-mcp-server"],
-      "_note": "tomyud1/godot-mcp (MIT) — install Godlink MCP plugin inside Godot editor"
+      "args": [
+        "-y",
+        "godot-mcp-server"
+      ],
+      "_note": "tomyud1/godot-mcp (MIT) \u2014 install Godlink MCP plugin inside Godot editor"
     },
     "godot-headless": {
       "command": "npx",
-      "args": ["-y", "@coding-solo/godot-mcp"],
-      "env": { "GODOT_PATH": "godot" },
-      "_note": "Coding-Solo/godot-mcp (MIT) — headless CLI & scene operations"
+      "args": [
+        "-y",
+        "@coding-solo/godot-mcp"
+      ],
+      "env": {
+        "GODOT_PATH": "godot"
+      },
+      "_note": "Coding-Solo/godot-mcp (MIT) \u2014 headless CLI & scene operations"
     },
     "godot-playtest": {
       "command": "open-godot-mcp",
-      "args": ["--read-only", "--no-eval"],
-      "_note": "masteryee-labs/Open-Godot-MCP (MIT) — remove --read-only only when editing"
+      "args": [
+        "--read-only",
+        "--no-eval"
+      ],
+      "_note": "masteryee-labs/Open-Godot-MCP (MIT) \u2014 remove --read-only only when editing"
     },
     "blender": {
       "command": "blender-mcp-server",
-      "args": ["--profile", "compact"],
-      "_note": "djeada/blender-mcp-server (MIT) — live or headless Blender bridge"
+      "args": [
+        "--profile",
+        "compact"
+      ],
+      "_note": "djeada/blender-mcp-server (MIT) \u2014 live or headless Blender bridge"
+    },
+    "ai-3d-director": {
+      "command": "python3",
+      "args": [
+        "hub/server.py"
+      ],
+      "_note": "Zero-dependency local stdio MCP bridge (dry-run default)"
     }
   }
 }
