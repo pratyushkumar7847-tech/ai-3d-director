@@ -7,13 +7,14 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
+import extra_tools
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN_SKILL = ROOT / "hub" / "run_skill.py"
 DEFAULT_SCRIPT = ROOT / "godot_skills" / "auto_ground.gd"
 MCP_CONFIG = ROOT / "mcp.json"
 
-SERVER_INFO = {"name": "ai-3d-director", "version": "0.2.0"}
+SERVER_INFO = {"name": "ai-3d-director", "version": "0.3.0"}
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS: List[Dict[str, Any]] = [
@@ -110,6 +111,9 @@ TOOLS: List[Dict[str, Any]] = [
         },
     },
 ]
+
+
+TOOLS.extend(extra_tools.EXTRA_TOOLS)
 
 
 def _run_skill(args: List[str]) -> Dict[str, Any]:
@@ -218,6 +222,9 @@ def _call_tool(name: str, arguments: Dict[str, Any]) -> Dict[str, Any]:
         st = subprocess.run(["git", "status", "--short", "--branch"], cwd=repo, capture_output=True, text=True)
         lg = subprocess.run(["git", "log", "-n", "1", "--oneline"], cwd=repo, capture_output=True, text=True)
         return {"ok": st.returncode == 0, "status": st.stdout.strip(), "latest_commit": lg.stdout.strip()}
+    extra = extra_tools.handle_extra_tool(name, arguments)
+    if extra is not None:
+        return extra
     raise ValueError(f"Unknown tool: {name}")
 
 
