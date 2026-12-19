@@ -106,6 +106,16 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [
 ]
 
 
+
+ALLOWED_ROOTS = [
+    Path(__file__).resolve().parent.parent,
+    Path.home() / "anime-wilds-nine-seals",
+]
+
+def _is_allowed_path(target: Path) -> bool:
+    return any(target == r or r in target.parents for r in ALLOWED_ROOTS)
+
+
 def _run_blender_py(code: str) -> Dict[str, Any]:
     blender = shutil.which("blender")
     if not blender:
@@ -126,6 +136,8 @@ def _run_blender_py(code: str) -> Dict[str, Any]:
 def handle_extra_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any] | None:
     if name == "read_file":
         p = Path(args["path"]).expanduser().resolve()
+        if not _is_allowed_path(p):
+            return {"ok": False, "error": f"Path outside allowed roots: {p}"}
         if not p.exists():
             return {"ok": False, "error": f"File not found: {p}"}
         lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -136,6 +148,8 @@ def handle_extra_tool(name: str, args: Dict[str, Any]) -> Dict[str, Any] | None:
 
     if name == "write_file":
         p = Path(args["path"]).expanduser().resolve()
+        if not _is_allowed_path(p):
+            return {"ok": False, "error": f"Path outside allowed roots: {p}"}
         p.parent.mkdir(parents=True, exist_ok=True)
         if p.exists() and args.get("backup", True):
             shutil.copy2(p, str(p) + ".bak")
